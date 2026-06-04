@@ -1,121 +1,36 @@
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, computed_field, field_validator
-from typing import Literal, Annotated
+from schema.user_input import UserInput
 import pickle
 import pandas as pd
 from pathlib import Path
 
-# Get the directory where app.py is located
-BASE_DIR = Path(__file__).resolve().parent
 
-# Build the absolute path to the model file
+
+    
+# 2. Setup your paths
+BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / 'model' / 'predict_model.pkl'
 
-# Load the model safely
+# 3. Load the model safely now that scikit-learn is patched
 with open(MODEL_PATH, 'rb') as f:
     model = pickle.load(f)
 
-# MLFLOWERCASE_MODEL_NAME = "insurance_premium_predictor"
-MODEL_VERSION = "1.0.0"  # You can update this as needed    
+MODEL_VERSION = "1.0.0"  
 
 app = FastAPI()
-
-tier_1_cities = ["Mumbai", "Delhi", "Bangalore", "Chennai", "Kolkata", "Hyderabad", "Pune"]
-tier_2_cities = [
-    "Jaipur", "Chandigarh", "Indore", "Lucknow", "Patna", "Ranchi", "Visakhapatnam", "Coimbatore",
-    "Bhopal", "Nagpur", "Vadodara", "Surat", "Rajkot", "Jodhpur", "Raipur", "Amritsar", "Varanasi",
-    "Agra", "Dehradun", "Mysore", "Jabalpur", "Guwahati", "Thiruvananthapuram", "Ludhiana", "Nashik",
-    "Allahabad", "Udaipur", "Aurangabad", "Hubli", "Belgaum", "Salem", "Vijayawada", "Tiruchirappalli",
-    "Bhavnagar", "Gwalior", "Dhanbad", "Bareilly", "Aligarh", "Gaya", "Kozhikode", "Warangal",
-    "Kolhapur", "Bilaspur", "Jalandhar", "Noida", "Guntur", "Asansol", "Siliguri"
-]
-
-# pydantic model to validate incoming data
-class UserInput(BaseModel):
-    age: Annotated[int, Field(..., gt=0, lt=120, description='Age of the user')]
-    weight: Annotated[float, Field(..., gt=0, description='Weight of the user')]
-    height: Annotated[float, Field(..., gt=0, lt=2.5, description='Height of the user')]
-    income_lpa: Annotated[float, Field(..., gt=0, description='Annual salary of the user in lpa')]
-    smoker: Annotated[bool, Field(..., description='Is user a smoker')]
-    city: Annotated[str, Field(..., description='The city that the user belongs to')]
-    occupation: Annotated[Literal['retired', 'freelancer', 'student', 'government_job',
-       'business_owner', 'unemployed', 'private_job'], Field(..., description='Occupation of the user')]
-    
-
-    # validators to clean and standardize input data
-    @field_validator('city')
-    @classmethod
-    def validate_city(cls, value: str) -> str:
-        value = value.strip().title()
-        return value
-        
-
-
-
-    @computed_field
-    @property
-    def bmi(self) -> float:
-        return self.weight / (self.height ** 2)
-    
-
-    
-    @computed_field
-    @property
-    def lifestyle_risk(self) -> str:
-        if self.smoker and self.bmi > 30:
-            return "high"
-        elif self.smoker or self.bmi > 27:
-            return "medium"
-        else:
-            return "low"
-        
-    @computed_field
-    @property
-    def age_group(self) -> str:
-        if self.age < 25:
-            return "young"
-        elif self.age < 45:
-            return "adult"
-        elif self.age < 60:
-            return "middle_aged"
-        return "senior"
-    
-    @computed_field
-    @property
-    def city_tier(self) -> int:
-        if self.city in tier_1_cities:
-            return 1
-        elif self.city in tier_2_cities:
-            return 2
-        else:
-            return 3
 
 @app.get('/')
 def read_root():    
     return {"message": "Welcome to the Insurance Premium Predictor API. Use the /predict endpoint to get predictions."}
 
-# healthy defaults for testing
 @app.get('/health')
 def health_check():
     return {
         "status": "healthy",
         "model_version": MODEL_VERSION,
         "model_status": "loaded successfully" if model is not None else "not loaded",
-        # "test_input": {
-        #     "age": 30,
-        #     "weight": 70,
-        #     "height": 1.75,
-        #     "income_lpa": 10,
-        #     "smoker": False,
-        #     "city": "Mumbai",
-        #     "occupation": "private_job"
-        # }
     }
-
-
-
-
 
 @app.post('/predict')
 def predict_premium(data: UserInput):
