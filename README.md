@@ -66,3 +66,22 @@ uvicorn app:app --reload --port 8001
 
 
 uv venv --python 3.12
+
+## Docker issues found and fixed
+1. `requirements.txt` encoding issue:
+   - Problem: the file was saved as UTF-16 (BOM), which can break `pip install -r requirements.txt` in Linux Docker images.
+   - Fix: rewrote `requirements.txt` in UTF-8 and kept only the API/runtime dependencies needed by this project.
+2. Dependency set was too broad for this API image:
+   - Problem: many unrelated pinned packages increased image build failures and dependency conflicts.
+   - Fix: reduced requirements to the minimal runtime set (`fastapi`, `uvicorn`, `pandas`, `scikit-learn`).
+3. Dockerfile install hardening:
+   - Problem: pip was not explicitly upgraded before install.
+   - Fix: Dockerfile now upgrades pip first, then installs dependencies with `--no-cache-dir`.
+
+## Docker build and run
+```bash
+docker build -t insurance-category-predictor .
+docker run --rm -p 8000:8000 insurance-category-predictor
+```
+
+If you still see a connection error like `dockerDesktopLinuxEngine` on Windows, start Docker Desktop first and wait until the engine is running.
