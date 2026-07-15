@@ -1,5 +1,4 @@
 # Insurance Premium Category Predictor
-
 Simple frontend for predicting insurance premium categories.
 
 ## Prerequisites
